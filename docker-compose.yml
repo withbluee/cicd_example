@@ -1,0 +1,18 @@
+# 서버 배포용 compose. CI(.gitlab-ci.yml)가 같은 서버에서 빌드한 로컬 이미지를 사용.
+# image 의 ${APP_NAME}은 배포 시 CI가 생성하는 .env에서 주입된다.
+# (build -t 이름과 반드시 일치 → .gitlab-ci.yml의 APP_NAME 한 곳에서 관리)
+services:
+  backend:
+    image: ${APP_NAME}-backend:latest
+    restart: unless-stopped
+    expose:
+      - "8080"
+
+  frontend:
+    image: ${APP_NAME}-frontend:latest
+    restart: unless-stopped
+    ports:
+      # 호스트 18080 -> 컨테이너 80 (포트관리시스템에서 확인/등록한 값으로)
+      - "18080:80"
+    depends_on:
+      - backend

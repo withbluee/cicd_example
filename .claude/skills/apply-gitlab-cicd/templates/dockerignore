@@ -1,0 +1,23 @@
+
+# 빌드 컨텍스트 루트에 ".dockerignore"로 복사.
+#   멀티스테이지라도 docker는 빌드 전 컨텍스트 전체를 daemon에 전송 →
+#   빌드 산출물·런타임 데이터가 빨려들면 느려지고, 캐시 무효화·용량 사고가 난다.
+# 빌드 컨텍스트가 ./backend, ./frontend로 나뉘면 각 디렉토리에 하나씩 둘 것.
+
+.git
+*.log
+.env
+
+# JVM / Gradle (backend)
+build/
+.gradle/
+out/
+
+# Node (frontend)
+node_modules/
+dist/
+.next/
+
+# 런타임 데이터·비밀 — 이미지에 절대 들어가면 안 됨 (서버 볼륨으로 주입)
+data/
+certs/

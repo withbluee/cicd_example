@@ -1,0 +1,37 @@
+stages:
+  - deploy
+
+variables:
+  # ⬇️ 새 프로젝트에 적용할 때 "이 한 줄"만 프로젝트명으로 바꾸세요.
+  #    build 태그 · .env · 컨테이너 prefix가 전부 이 값을 따라갑니다.
+  APP_NAME: "cicd-example"
+
+# ─────────────────────────────────────────────
+# main 브랜치에 push/머지되면 자동 배포 (trunk-based CD)
+#   ※ "main = 항상 배포 가능 상태" 규율이 유일한 안전망.
+#     검증은 머지 전 개발 브랜치에서. (의사결정 근거: DEPLOYMENT.md §3.4)
+# ─────────────────────────────────────────────
+deploy:
+  stage: deploy
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    # 1) 소스에서 이미지 빌드 — 레지스트리 없이 이 서버 로컬 docker에 둔다
+    #    -t 이름과 docker-compose.yml의 image: 가 같은 ${APP_NAME}을 쓰므로 항상 일치
+    - docker build -t "${APP_NAME}-backend:latest" ./backend
+    - docker build -t "${APP_NAME}-frontend:latest" ./frontend
+    # 2) compose 파일을 배포 디렉토리로 복사
+    - mkdir -p "$DEPLOY_PATH"
+    - cp docker-compose.yml "$DEPLOY_PATH/"
+    - cd "$DEPLOY_PATH"
+    # 3) .env 최초 1회 생성 — prefix(휘발성 방지) + APP_NAME(compose가 image 이름에 사용)
+    #    whoami를 이 시점에 한 번 평가해 정적으로 박는다
+    - |
+      if [ ! -f .env ]; then
+        echo "COMPOSE_PROJECT_NAME=$(whoami)-${APP_NAME}" > .env
+        echo "APP_NAME=${APP_NAME}" >> .env
+      fi
+    # 4) 바뀐 이미지의 컨테이너만 교체 (down 없이 다운타임 최소). compose가 .env 자동 로드
+    - docker compose up -d
+    # 5) dangling 이미지 정리 (shell executor 잔여물)
+    - docker image prune -f
